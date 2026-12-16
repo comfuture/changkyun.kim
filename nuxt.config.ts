@@ -224,7 +224,7 @@ export default defineNuxtConfig({
         },
       ],
     },
-    workbox: {
+    generateSW: {
       cleanupOutdatedCaches: true,
       navigateFallback: null,
       runtimeCaching: [

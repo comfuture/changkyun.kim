@@ -12,9 +12,16 @@ allowBuilds:
   workerd: true
 
 overrides:
-  "@tiptap/y-tiptap": "^3.3.1"
+  # Only @vercel/nft uses this package, for binary lookup. Its unused installer
+  # needs tar 7 callbacks and streams that tar 8 removed.
+  "@mapbox/node-pre-gyp@2.0.3>tar": "-"
+  # Content supports Zod 4 schemas but still depends on Zod 3.
+  "@nuxt/content@3.17.0>zod": "^4.6.7"
+  "@tailwindcss/typography>postcss-selector-parser": "^6.1.6"
+  "@tiptap/y-tiptap": "^3.3.2"
   "nuxt-component-meta>oxc-parser": "0.141.0"
   "nuxt-component-meta>unplugin": "3.3.0"
+  "readdir-glob>minimatch": "^11.0.13"
 
 minimumReleaseAgeExclude:
   - '@vue/language-core@3.3.8'
