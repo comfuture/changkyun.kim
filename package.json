@@ -30,7 +30,7 @@
     "@tiptap/y-tiptap": "^3.3.2",
     "@vite-pwa/nuxt": "^2.0.5",
     "@vueuse/core": "^14.4.0",
-    "better-sqlite3": "^12.11.1",
+    "better-sqlite3": "^13.2.0",
     "h3": "1.15.11",
     "hast-util-to-html": "9.0.7",
     "minimark": "1.0.0",
@@ -48,7 +48,8 @@
     "postcss": "^8.5.35",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
-    "typescript": "6.0.3",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript7": "npm:typescript@7.0.2",
     "vue-tsc": "3.4.1",
     "wrangler": "4.173.1"
   },

@@ -21,6 +21,16 @@ $ pnpm generate
 
 For detailed explanation on how things work, check out [Nuxt.js docs](https://nuxtjs.org).
 
+### TypeScript checks
+
+`pnpm -r run check` uses TypeScript 7 for ActivityPub and the admin CLI. The root
+`typescript7` alias provides `tsc` without opting into typescript-eslint's optional
+`@typescript/native` peer, which requires 7.1 or later.
+
+`pnpm typecheck` and `pnpm lint` use the [TypeScript 6 compatibility package](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0)
+because `vue-tsc` and typescript-eslint still require the JavaScript compiler API.
+Run both sets of checks when updating TypeScript.
+
 ## ActivityPub operation
 
 This site exposes a single ActivityPub actor:
