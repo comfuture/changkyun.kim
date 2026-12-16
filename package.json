@@ -29,7 +29,7 @@
     "@tailwindcss/typography": "^0.5.20",
     "@tiptap/y-tiptap": "^3.3.2",
     "@vite-pwa/nuxt": "^2.0.5",
-    "@vueuse/core": "^14.4.0",
+    "@vueuse/core": "^15.1.0",
     "better-sqlite3": "^12.11.1",
     "h3": "1.15.11",
     "hast-util-to-html": "9.0.7",
