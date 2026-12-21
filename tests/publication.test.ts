@@ -6,7 +6,7 @@ import {
   resetDatabase, rows, signedInboxRequest, sqlite,
 } from "./support/harness.ts"
 import { createFedifyContext, processQueueMessage } from "../server/utils/fedify.ts"
-import { joinRelays } from "../server/utils/relays.ts"
+import { ignoreRelayTraffic, joinRelays } from "../server/utils/relays.ts"
 import { syncIndexNow } from "../server/utils/indexNow.ts"
 import publish from "../server/tasks/ap/publishNewContent.ts"
 import rss from "../server/routes/rss.xml.get.ts"
@@ -32,6 +32,14 @@ function insertArticles() {
   insertBlogPost({ path: "/blog/future", title: "Future", createdAt: "2099-01-01" })
   insertBlogPost({ path: "/blog/post", title: "Post & <Title>", createdAt: "2025-10-01" })
 }
+
+test("Fedibird uses the actor URL itself as the signing key id", () => {
+  const signature = `keyId="${fedibird}/actor",algorithm="rsa-sha256"`
+  assert.equal(ignoreRelayTraffic(signature, JSON.stringify({ type: "Create" })), true)
+  assert.equal(ignoreRelayTraffic(signature, JSON.stringify({ type: "Accept" })), false)
+  assert.equal(ignoreRelayTraffic(signature, JSON.stringify({ type: "Reject" })), false)
+  assert.equal(ignoreRelayTraffic(`keyId="${ALICE.id}"`, JSON.stringify({ type: "Create" })), false)
+})
 
 test("signed relay decisions require a reserved Follow, the correct actor and the matching id", async () => {
   const app = await createTestApp()
@@ -104,6 +112,7 @@ test("IndexNow bootstraps one URL, detects edits and new posts, and retries only
   await syncIndexNow()
   assert.equal(network.deliveries.length, 1)
   const first = network.deliveries[0]
+  assert.equal(first.url, "https://searchadvisor.naver.com/indexnow")
   assert.deepEqual(first.body.urlList, [SITE + "/blog/post"])
   assert.equal(first.body.keyLocation, SITE + "/" + first.body.key + ".txt")
   sqlite.exec("UPDATE _content_app SET __hash__ = 'edited'")

@@ -13,7 +13,8 @@ const relays = ["relay.fedibird.com", "relay.pointless.chat"].map(host => ({
 // An untrusted header can only discard the request. Decisions always go
 // through the full inbox signature and actor-ownership checks.
 export function ignoreRelayTraffic(signature: string | null, body: string) {
-  if (!signature || !relays.some(relay => signature.includes(`keyId="${relay.id}#main-key"`))) return false
+  const key = signature?.match(/(?:^|,)\s*keyId="([^"]+)"/i)?.[1]
+  if (!key || !relays.some(relay => key === relay.id || key === `${relay.id}#main-key`)) return false
   try {
     return !hasType(JSON.parse(body), "Accept", "Reject")
   } catch {

@@ -30,7 +30,7 @@ export async function syncIndexNow() {
   if (!reservation.rows?.length) return { submitted: 0, deferred: true }
 
   const urlList = changed.map(post => post.url)
-  const response = await fetch("https://api.indexnow.org/indexnow", {
+  const response = await fetch("https://searchadvisor.naver.com/indexnow", {
     method: "POST",
     headers: { "content-type": "application/json; charset=utf-8" },
     body: JSON.stringify({ host, key, keyLocation: `${SITE_ORIGIN}/${key}.txt`, urlList }),
