@@ -50,6 +50,7 @@ import {
   persistReactionFromActivity,
 } from "./fedifyReactions"
 import { persistFeedPostFromCreate } from "./activityPubFeed"
+import { handleVerifiedRelay, recordRelayDelivery } from "./relays"
 import { ensureActivityPubSchema } from "./activityPubSchema"
 import {
   ACCEPT_CONTEXT,
@@ -203,12 +204,12 @@ async function countLocalPosts(): Promise<number> {
       db.sql`SELECT COUNT(*) AS count
         FROM _content_blog
         WHERE createdAt IS NOT NULL
-          AND datetime(createdAt) IS NOT NULL
+          AND julianday(createdAt) <= julianday('now')
           AND json_extract(meta, '$.draft') IS NOT TRUE`,
       db.sql`SELECT COUNT(*) AS count
         FROM _content_app
         WHERE createdAt IS NOT NULL
-          AND datetime(createdAt) IS NOT NULL
+          AND julianday(createdAt) <= julianday('now')
           AND json_extract(meta, '$.draft') IS NOT TRUE`,
     ])
     return countValue((blogCount.rows?.[0] as Record<string, unknown> | undefined)?.count)
@@ -887,6 +888,7 @@ export async function createFedifyContext(env?: CloudflareEnv): Promise<Activity
       const failures: string[] = []
       for (const inbox of inboxes) {
         const result = await deliverActivity(loader, inbox, document)
+        await recordRelayDelivery(inbox, document, result.status)
         if (!result.ok) {
           failures.push(`${inbox} (${result.status ?? result.error})`)
         }
@@ -921,6 +923,7 @@ export async function handleFederationRequest(request: Request, options: { env?:
       onRejected: (reason, detail) => console.warn("Rejected ActivityPub inbox request", reason, detail),
       onError: (error) => console.error("ActivityPub inbox listener failed", error),
       dispatch: async (activity, meta) => {
+        if (await handleVerifiedRelay(activity, meta.signerId, meta.keyId)) return
         if (queued) {
           await enqueue(options.env!, [{ v: 1, type: "inbox", activity, keyId: meta.keyId, receivedAt: new Date().toISOString() }])
           return
@@ -957,6 +960,7 @@ export async function processQueueMessage(env: CloudflareEnv | undefined, body: 
   const ctx = await createFedifyContext(env)
   if (body.type === "deliver") {
     const result = await deliverActivity(ctx.loader, body.inbox, body.activity)
+    await recordRelayDelivery(body.inbox, body.activity, result.status)
     if (result.ok) {
       return { action: "ack" }
     }

@@ -14,6 +14,10 @@ import {
 } from "../../../utils/activityPubAdmin"
 import { unauthorizedError, verifyActivityPubAdminRequestSignature } from "../../../utils/activityPubAdminAuth"
 
+import { createFedifyContext, getCloudflareEnv } from "../../../utils/fedify"
+import { joinRelays } from "../../../utils/relays"
+import { syncIndexNow } from "../../../utils/indexNow"
+
 type AdminActionBody = {
   action?: string
   id?: number | string
@@ -51,6 +55,13 @@ export default defineEventHandler(async (event) => {
 
   const body = parseBody(rawBody)
   const action = body?.action?.trim()
+
+  if (action === "relay.join") {
+    return await joinRelays(await createFedifyContext(getCloudflareEnv(event)))
+  }
+  if (action === "indexnow.sync") {
+    return await syncIndexNow()
+  }
 
   if (action === "search.query") {
     const query = typeof body?.query === "string" ? body.query.trim() : ""

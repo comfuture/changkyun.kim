@@ -25,7 +25,7 @@ function normalizeParam(value) {
 const database = {
   async sql(strings, ...values) {
     const [query, params] = sqlTemplate(strings, values)
-    if (/^select/i.test(query)) {
+    if (/^select/i.test(query) || /\sreturning\s/i.test(query)) {
       return { rows: sqlite.prepare(query).all(...params), success: true }
     }
     const result = sqlite.prepare(query).run(...params)

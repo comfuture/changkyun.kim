@@ -33,6 +33,16 @@ export function queryCollection(_event, collection) {
       state.path = path
       return api
     },
+    select(...fields) {
+      state.fields = fields
+      return api
+    },
+    all() {
+      return run((db) => db.prepare(`SELECT * FROM ${table}`).all().map(row => {
+        const fields = state.fields ?? Object.keys(row)
+        return toItem(Object.fromEntries(fields.map(field => [field, row[field]])))
+      }))
+    },
     first() {
       return run((db) => {
         const row = db.prepare(`SELECT * FROM ${table} WHERE path = ? LIMIT 1`).get(state.path)
