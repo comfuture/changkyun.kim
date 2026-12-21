@@ -129,6 +129,7 @@ test("the D1 blog listing filters draft and scheduled rows before applying its l
 
 test("RSS and ActivityPub expose only published articles", async () => {
   insertArticles()
+  insertBlogPost({ path: "/app/new", title: "Public App", collection: "app", createdAt: "2025-11-01" })
   const app = createApp()
   app.use(rss)
   const response = await toWebHandler(app)(new Request(SITE + "/rss.xml"))
@@ -137,6 +138,13 @@ test("RSS and ActivityPub expose only published articles", async () => {
   assert.match(feed, /Post &amp; &lt;Title&gt;/)
   assert.match(feed, /<link>https:\/\/changkyun.kim\/blog\/post<\/link>/)
   assert.doesNotMatch(feed, /Draft|Future/)
+  assert.ok(feed.includes("Public App") && feed.indexOf("Public App") < feed.indexOf("Post &amp;"))
+  const worker = createApp()
+  worker.use(eventHandler(event => {
+    event.context.cloudflare = { env: { DB: sqlite } }
+    return rss(event)
+  }))
+  assert.equal(await (await toWebHandler(worker)(new Request(SITE + "/rss.xml"))).text(), feed)
   const ap = await createTestApp()
   assert.equal((await ap("/blog/future", { headers: { accept: "application/activity+json" } })).status, 404)
 })

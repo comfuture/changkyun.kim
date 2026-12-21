@@ -1,4 +1,4 @@
-import { listPublications } from "../utils/publications"
+import { listFeedPublications } from "../utils/publications"
 import { SITE_ORIGIN } from "../utils/fedifyContent"
 
 function xml(value: string) {
@@ -6,7 +6,7 @@ function xml(value: string) {
 }
 
 export default defineEventHandler(async (event) => {
-  const items = (await listPublications()).slice(0, 30).map(post => `<item>
+  const items = (await listFeedPublications(event)).slice(0, 30).map(post => `<item>
     <title>${xml(post.title || post.url)}</title>
     <link>${xml(post.url)}</link>
     <guid isPermaLink="true">${xml(post.url)}</guid>
