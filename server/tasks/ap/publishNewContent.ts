@@ -8,6 +8,7 @@ import {
 } from "../../utils/fedifyContent"
 import { createFedifyContext, getCloudflareEnv } from "../../utils/fedify"
 import { CREATE_CONTEXT, withActivityPubContext } from "../../utils/activityPubVocab"
+import { announceToRelays } from "../../utils/relays"
 import { ensureActivityPubSchema } from "../../utils/activityPubSchema"
 import {
   resolveBlueskyConfig,
@@ -252,6 +253,7 @@ async function publishCollection(
 
       const ctx = await createFedifyContext(env)
       await ctx.sendActivity("followers", withActivityPubContext(CREATE_CONTEXT, activity))
+      await announceToRelays(ctx, activity).catch(error => console.error("Failed to queue relay announcement", error))
       published += 1
     }
 

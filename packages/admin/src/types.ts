@@ -1,6 +1,8 @@
 export type SectionKey = "followers" | "comments" | "reactions" | "search"
 
 export type AdminAction =
+  | "relay.join"
+  | "indexnow.sync"
   | "comment.reply"
   | "comment.react"
   | "comment.delete"

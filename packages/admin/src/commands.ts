@@ -46,6 +46,11 @@ export async function runCommand(options: CliOptions, signConfig: SignConfig): P
     return
   }
 
+  if (command === "join-relays" || command === "sync-indexnow") {
+    writeJson(await requestAdminAction(options.baseUrl, signConfig, command === "join-relays" ? "relay.join" : "indexnow.sync"))
+    return
+  }
+
   if (command === "reply") {
     const id = parseRequiredId(options.args[0], "comment")
     const reply = (options.text || options.args.slice(1).join(" ")).trim()

@@ -1,4 +1,5 @@
 import { queryCollection, queryCollectionItemSurroundings } from "@nuxt/content/server"
+import { isPublishedEntry } from "./fedifyContent"
 import { createError } from "h3"
 import type { H3Event } from "h3"
 
@@ -28,14 +29,11 @@ export function normalizeBlogContentPath(input: string): string {
 
 export async function listBlogArticles(event: H3Event, limit?: number) {
   const query = queryCollection(event, "blog")
-    .select(...BLOG_ARTICLE_SUMMARY_FIELDS)
+    .select(...BLOG_ARTICLE_SUMMARY_FIELDS, "meta")
     .order("createdAt", "DESC")
 
-  if (limit && limit > 0) {
-    query.limit(limit)
-  }
-
-  return await query.all()
+  const articles = (await query.all()).filter(isPublishedEntry).map(({ meta: _meta, ...item }) => item)
+  return limit && limit > 0 ? articles.slice(0, limit) : articles
 }
 
 export async function getBlogArticle(event: H3Event, path: string) {
@@ -44,26 +42,31 @@ export async function getBlogArticle(event: H3Event, path: string) {
     .path(normalizedPath)
     .first()
 
+  if (article && !isPublishedEntry(article)) return { article: null, surround: [] }
   const surround = article
     ? await queryCollectionItemSurroundings(event, "blog", article.path || normalizedPath, {
-        fields: ["title", "description"],
+        fields: ["title", "description", "createdAt", "meta"],
       })
     : []
 
   return {
     article,
-    surround,
+    surround: surround.map(item => {
+      if (!item || !isPublishedEntry(item)) return null
+      const { meta: _meta, createdAt: _date, ...link } = item
+      return link
+    }),
   }
 }
 
 export async function listBlogTags(event: H3Event) {
   const articles = await queryCollection(event, "blog")
-    .select("tags")
+    .select("tags", "createdAt", "meta")
     .all()
   const tags = new Set<string>()
 
   for (const article of articles) {
-    if (!article.tags) {
+    if (!isPublishedEntry(article) || !article.tags) {
       continue
     }
     for (const tag of article.tags) {

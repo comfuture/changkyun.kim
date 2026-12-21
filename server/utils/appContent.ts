@@ -1,4 +1,5 @@
 import { queryCollection } from "@nuxt/content/server"
+import { isPublishedEntry } from "./fedifyContent"
 import { createError } from "h3"
 import type { H3Event } from "h3"
 
@@ -18,7 +19,9 @@ export function normalizeAppContentPath(input: string): string {
 }
 
 export async function getAppContent(event: H3Event, path: string) {
-  return await queryCollection(event, "app")
+  const entry = await queryCollection(event, "app")
     .path(normalizeAppContentPath(path))
     .first()
+  if (!entry || entry.meta?.draft) return null
+  return entry.path === "/app" || isPublishedEntry(entry) ? entry : null
 }

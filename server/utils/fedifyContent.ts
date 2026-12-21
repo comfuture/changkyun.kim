@@ -39,8 +39,13 @@ export type FedifyContentEntry = {
   description?: string | null
   coverImage?: string | null
   createdAt?: string | Date | null
+  meta?: Record<string, unknown> | null
   draft?: boolean | null
   tags?: string[] | null
+}
+
+export function isPublishedEntry(entry: FedifyContentEntry) {
+  return !entry.draft && !entry.meta?.draft && !!entry.createdAt && new Date(entry.createdAt).getTime() <= Date.now()
 }
 
 type FedifyCollection = "blog" | "app"
@@ -92,7 +97,7 @@ export async function fetchFedifyContentEntry(collection: FedifyCollection, path
       FROM _content_blog
       WHERE path = ${normalizedPath}
         AND createdAt IS NOT NULL
-        AND datetime(createdAt) IS NOT NULL
+        AND julianday(createdAt) <= julianday('now')
         AND json_extract(meta, '$.draft') IS NOT TRUE
       LIMIT 1
     `
@@ -101,7 +106,7 @@ export async function fetchFedifyContentEntry(collection: FedifyCollection, path
       FROM _content_app
       WHERE path = ${normalizedPath}
         AND createdAt IS NOT NULL
-        AND datetime(createdAt) IS NOT NULL
+        AND julianday(createdAt) <= julianday('now')
         AND json_extract(meta, '$.draft') IS NOT TRUE
       LIMIT 1
     `
@@ -123,18 +128,18 @@ export async function fetchFedifyContentEntries(collection: FedifyCollection, op
         ? await db.sql`
           SELECT id, title, body, coverImage, createdAt, description, extension, meta, navigation, path, seo, stem, tags
           FROM _content_blog
-          WHERE createdAt >= ${since}
+          WHERE julianday(createdAt) >= julianday(${since})
             AND createdAt IS NOT NULL
-            AND datetime(createdAt) IS NOT NULL
+            AND julianday(createdAt) <= julianday('now')
             AND json_extract(meta, '$.draft') IS NOT TRUE
           ORDER BY createdAt ASC, path ASC
         `
         : await db.sql`
           SELECT id, title, body, coverImage, createdAt, description, extension, meta, navigation, path, seo, stem, tags
           FROM _content_blog
-          WHERE createdAt >= ${since}
+          WHERE julianday(createdAt) >= julianday(${since})
             AND createdAt IS NOT NULL
-            AND datetime(createdAt) IS NOT NULL
+            AND julianday(createdAt) <= julianday('now')
             AND json_extract(meta, '$.draft') IS NOT TRUE
           ORDER BY createdAt DESC, path DESC
         `
@@ -143,7 +148,7 @@ export async function fetchFedifyContentEntries(collection: FedifyCollection, op
           SELECT id, title, body, coverImage, createdAt, description, extension, meta, navigation, path, seo, stem, tags
           FROM _content_blog
           WHERE createdAt IS NOT NULL
-            AND datetime(createdAt) IS NOT NULL
+            AND julianday(createdAt) <= julianday('now')
             AND json_extract(meta, '$.draft') IS NOT TRUE
           ORDER BY createdAt ASC, path ASC
         `
@@ -151,7 +156,7 @@ export async function fetchFedifyContentEntries(collection: FedifyCollection, op
           SELECT id, title, body, coverImage, createdAt, description, extension, meta, navigation, path, seo, stem, tags
           FROM _content_blog
           WHERE createdAt IS NOT NULL
-            AND datetime(createdAt) IS NOT NULL
+            AND julianday(createdAt) <= julianday('now')
             AND json_extract(meta, '$.draft') IS NOT TRUE
           ORDER BY createdAt DESC, path DESC
         `
@@ -160,18 +165,18 @@ export async function fetchFedifyContentEntries(collection: FedifyCollection, op
         ? await db.sql`
           SELECT id, title, body, coverImage, createdAt, description, extension, meta, navigation, path, seo, stem, tags
           FROM _content_app
-          WHERE createdAt >= ${since}
+          WHERE julianday(createdAt) >= julianday(${since})
             AND createdAt IS NOT NULL
-            AND datetime(createdAt) IS NOT NULL
+            AND julianday(createdAt) <= julianday('now')
             AND json_extract(meta, '$.draft') IS NOT TRUE
           ORDER BY createdAt ASC, path ASC
         `
         : await db.sql`
           SELECT id, title, body, coverImage, createdAt, description, extension, meta, navigation, path, seo, stem, tags
           FROM _content_app
-          WHERE createdAt >= ${since}
+          WHERE julianday(createdAt) >= julianday(${since})
             AND createdAt IS NOT NULL
-            AND datetime(createdAt) IS NOT NULL
+            AND julianday(createdAt) <= julianday('now')
             AND json_extract(meta, '$.draft') IS NOT TRUE
           ORDER BY createdAt DESC, path DESC
         `
@@ -180,7 +185,7 @@ export async function fetchFedifyContentEntries(collection: FedifyCollection, op
           SELECT id, title, body, coverImage, createdAt, description, extension, meta, navigation, path, seo, stem, tags
           FROM _content_app
           WHERE createdAt IS NOT NULL
-            AND datetime(createdAt) IS NOT NULL
+            AND julianday(createdAt) <= julianday('now')
             AND json_extract(meta, '$.draft') IS NOT TRUE
           ORDER BY createdAt ASC, path ASC
         `
@@ -188,7 +193,7 @@ export async function fetchFedifyContentEntries(collection: FedifyCollection, op
           SELECT id, title, body, coverImage, createdAt, description, extension, meta, navigation, path, seo, stem, tags
           FROM _content_app
           WHERE createdAt IS NOT NULL
-            AND datetime(createdAt) IS NOT NULL
+            AND julianday(createdAt) <= julianday('now')
             AND json_extract(meta, '$.draft') IS NOT TRUE
           ORDER BY createdAt DESC, path DESC
         `

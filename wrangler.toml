@@ -1,5 +1,5 @@
 name = "changkyun-kim"
-main = ".output/server/index.mjs"
+main = "worker.mjs"
 compatibility_date = "2025-02-28"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
@@ -18,6 +18,8 @@ crons = ["*/10 * * * *"]
 command = "pnpm build"
 
 [assets]
+binding = "ASSETS"
+run_worker_first = ["/dump.blog.sql", "/dump.app.sql", "/__nuxt_content/*"]
 directory = ".output/public"
 
 [[d1_databases]]

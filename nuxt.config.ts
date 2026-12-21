@@ -141,6 +141,7 @@ export default defineNuxtConfig({
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' },
         { rel: 'author', href: '/about' },
         { rel: 'me', href: 'https://bsky.app/profile/changkyun.kim' },
+        { rel: 'alternate', type: 'application/rss+xml', title: 'Changkyun Kim', href: 'https://changkyun.kim/rss.xml' },
         { rel: 'sitemap', type: 'application/xml', href: '/sitemap.xml' },
         { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200' }
       ]

@@ -1,0 +1,119 @@
+import assert from "node:assert/strict"
+import { beforeEach, test } from "node:test"
+import { createApp, toWebHandler } from "h3"
+import {
+  ACTOR_ID, ALICE, FakeFediverse, PUBLIC, SITE, createTestApp, insertBlogPost, readKey,
+  resetDatabase, rows, signedInboxRequest, sqlite,
+} from "./support/harness.ts"
+import { createFedifyContext, processQueueMessage } from "../server/utils/fedify.ts"
+import { joinRelays } from "../server/utils/relays.ts"
+import { syncIndexNow } from "../server/utils/indexNow.ts"
+import publish from "../server/tasks/ap/publishNewContent.ts"
+import rss from "../server/routes/rss.xml.get.ts"
+
+const network = new FakeFediverse().install()
+const fedibird = "https://relay.fedibird.com"
+const pointless = "https://relay.pointless.chat"
+
+beforeEach(async () => {
+  await resetDatabase({ content: false })
+  network.clear()
+  for (const origin of [fedibird, pointless]) {
+    const id = `${origin}/actor`
+    network.serve(id, {
+      id, type: "Application", inbox: `${origin}/inbox`,
+      publicKey: { id: `${id}#main-key`, owner: id, publicKeyPem: readKey("bob", "public") },
+    })
+  }
+})
+
+function insertArticles() {
+  insertBlogPost({ path: "/blog/draft", title: "Draft", createdAt: "2025-12-01", draft: true })
+  insertBlogPost({ path: "/blog/future", title: "Future", createdAt: "2099-01-01" })
+  insertBlogPost({ path: "/blog/post", title: "Post & <Title>", createdAt: "2025-10-01" })
+}
+
+test("signed relay decisions require a reserved Follow, the correct actor and the matching id", async () => {
+  const app = await createTestApp()
+  const ctx = await createFedifyContext()
+  await Promise.all([joinRelays(ctx), joinRelays(ctx)])
+  assert.equal(network.deliveries.length, 2)
+  const [bird, other] = [fedibird, pointless].map(origin => network.deliveries.find(d => d.url === origin + "/inbox")!)
+  for (const d of [bird, other]) {
+    assert.equal(d.body.actor, ACTOR_ID)
+    assert.equal(d.body.object, PUBLIC)
+    assert.equal(d.body.type, "Follow")
+    assert.match(d.headers.signature, /changkyun.kim\/@me#main-key/)
+  }
+  async function decision(origin: string, type: string, object: unknown, forged = false) {
+    const actor = origin + "/actor"
+    return (await app(signedInboxRequest({
+      body: { id: actor + "/" + crypto.randomUUID(), actor, type, object },
+      keyName: forged ? "alice" : "bob", keyId: actor + "#main-key",
+    }))).status
+  }
+  assert.equal(await decision(fedibird, "Accept", bird.body, true), 401)
+  assert.equal(await decision(pointless, "Accept", bird.body), 202)
+  assert.deepEqual(rows("SELECT status FROM activitypub_relays").map(r => r.status), ["pending", "pending"])
+  insertBlogPost({ path: "/blog/older", title: "Older", createdAt: "2024-10-01" })
+  await (publish as any).run({})
+  assert.equal(network.deliveries.length, 2)
+  assert.equal(await decision(fedibird, "Accept", bird.body), 202)
+  assert.equal(await decision(pointless, "Reject", other.body.id), 202)
+  await joinRelays(ctx)
+  assert.equal(network.deliveries.length, 2)
+  assert.deepEqual(rows("SELECT status FROM activitypub_relays ORDER BY actor_id").map(r => r.status), ["accepted", "rejected"])
+  assert.deepEqual(rows("SELECT * FROM following"), [])
+  sqlite.prepare("INSERT INTO followers (actor_id) VALUES (?)").run(ALICE.id)
+  insertArticles()
+  const jobs: any[] = []
+  const env = { FEDIFY_QUEUE: { send: (job: any) => jobs.push(job) } }
+  for (let i = 0; i < 2; i++) await (publish as any).run({ context: { cloudflare: { env } } })
+  assert.equal(jobs.length, 2)
+  assert.equal(jobs[0].activity.type, "Create")
+  assert.equal(jobs[0].inbox, ALICE.sharedInbox)
+  assert.equal(jobs[1].activity.type, "Announce")
+  assert.equal(jobs[1].inbox, fedibird + "/inbox")
+  assert.deepEqual(jobs[1].activity.to, [PUBLIC])
+  assert.equal(jobs[1].activity.object, SITE + "/blog/post")
+  network.inboxStatus.set(jobs[1].inbox, 503)
+  assert.equal((await processQueueMessage(env, jobs[1])).action, "retry")
+  network.inboxStatus.clear()
+  assert.equal((await processQueueMessage(env, jobs[1])).action, "ack")
+  assert.equal(rows("SELECT last_http FROM activitypub_relays WHERE status='accepted'")[0].last_http, 202)
+})
+
+test("RSS and ActivityPub expose only published articles", async () => {
+  insertArticles()
+  const app = createApp()
+  app.use(rss)
+  const response = await toWebHandler(app)(new Request(SITE + "/rss.xml"))
+  assert.match(response.headers.get("content-type")!, /application\/rss\+xml/)
+  const feed = await response.text()
+  assert.match(feed, /Post &amp; &lt;Title&gt;/)
+  assert.match(feed, /<link>https:\/\/changkyun.kim\/blog\/post<\/link>/)
+  assert.doesNotMatch(feed, /Draft|Future/)
+  const ap = await createTestApp()
+  assert.equal((await ap("/blog/future", { headers: { accept: "application/activity+json" } })).status, 404)
+})
+
+test("IndexNow bootstraps one URL, detects edits and new posts, and retries only unacknowledged changes", async () => {
+  insertArticles()
+  insertBlogPost({ path: "/app/timer", collection: "app", title: "Timer", createdAt: "2024-01-01" })
+  await Promise.all([syncIndexNow(), syncIndexNow()])
+  await syncIndexNow()
+  assert.equal(network.deliveries.length, 1)
+  const first = network.deliveries[0]
+  assert.deepEqual(first.body.urlList, [SITE + "/blog/post"])
+  assert.equal(first.body.keyLocation, SITE + "/" + first.body.key + ".txt")
+  sqlite.exec("UPDATE _content_app SET __hash__ = 'edited'")
+  insertBlogPost({ path: "/blog/new", title: "New", createdAt: "2025-11-01" })
+  network.inboxStatus.set(first.url, 429)
+  assert.equal((await syncIndexNow()).submitted, 0)
+  assert.equal((await syncIndexNow()).deferred, true)
+  sqlite.exec("UPDATE indexnow_state SET retry_at = 0")
+  network.inboxStatus.set(first.url, 200)
+  assert.deepEqual((await syncIndexNow()).urlList, [SITE + "/blog/new", SITE + "/app/timer"])
+  assert.equal((await syncIndexNow()).submitted, 0)
+  assert.equal(network.deliveries.length, 3)
+})

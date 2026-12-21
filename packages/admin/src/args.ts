@@ -74,6 +74,8 @@ activitypub-admin
 
 usage:
   pnpm admin
+  pnpm admin join-relays
+  pnpm admin sync-indexnow
   pnpm admin list [followers|comments|reactions] [--json]
   pnpm admin reply <comment-id> --text <text>
   pnpm admin react-comment <comment-id> [emoji]

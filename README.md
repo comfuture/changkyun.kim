@@ -53,6 +53,15 @@ Federation runs on `packages/activitypub` (`@changkyun/activitypub`), a small in
 
 Run the regression tests with `pnpm test`.
 
+## Relays, RSS and IndexNow
+
+Deploy with `pnpm exec wrangler deploy` from the repository root after applying D1 migrations. The configured Worker entry keeps raw Nuxt Content dumps and query routes internal. The ten-minute schedule syncs the deployed content before publishing.
+
+- `pnpm admin join-relays` reserves and sends one signed public Follow per configured relay (Fedibird and Pointless). Repeating it returns the stored rows without resending. Inspect `activitypub_relays` for the Follow HTTP response, verified decision, signer key ID and most recent Announce response. Investigate missing or failed HTTP responses before attempting manual recovery.
+- Only an authenticated Accept from that relay referencing its reserved Follow enables new public article announcements. The existing queue retries delivery. Joining does not replay the outbox or import relay timelines.
+- Subscribe at [RSS](https://changkyun.kim/rss.xml) or `/feed.xml` for the latest 30 public blog and app entries. The existing `/feed` redirect still leads to the following timeline.
+- `pnpm admin sync-indexnow` runs the scheduled IndexNow check on demand. The initial run submits just the newest article and records the other published revisions. Subsequent checks batch new and modified canonical URLs. Inspect `indexnow_state` for the last request and HTTP result. HTTP 200 and 202 record receipt without proving indexing. The root verification file is public and must match the key in `server/utils/indexNow.ts`.
+
 ## Bluesky auto-sharing
 
 New `blog` and `app` entries published by `ap:publishNewContent` can also create one link-card post on a configured Bluesky account. The Bluesky post contains a short plain-text summary and an external card that links to the browser-facing canonical URL. A usable cover image is uploaded as the card thumbnail; missing, invalid, failed, or oversized images fall back to the same card without a thumbnail.

@@ -4,6 +4,7 @@ import { createError, getHeader, getRequestURL, readRawBody, setHeader, setRespo
 import type { H3Event } from "h3"
 import embeddedContentDumps from "#content-dump-generated"
 
+import { ignoreRelayTraffic } from "../utils/relays"
 import { getCloudflareEnv, handleFederationRequest } from "../utils/fedify"
 import { CREATE_CONTEXT, OBJECT_CONTEXT, withActivityPubContext } from "../utils/activityPubVocab"
 import {
@@ -13,6 +14,7 @@ import {
   FEDIFY_BLOG_COLLECTION_PREFIX,
   fetchFedifyContentEntry,
   normalizeArticlePath,
+  isPublishedEntry,
   SITE_ORIGIN,
   type FedifyContentEntry,
 } from "../utils/fedifyContent"
@@ -147,10 +149,6 @@ function toFedifyUrl(url: URL): URL {
   }
 
   return fedifyUrl
-}
-
-function isDraftEntry(entry: FedifyContentEntry | null): boolean {
-  return entry?.draft === true
 }
 
 function resolveContentRequestPath(url: URL): {
@@ -486,6 +484,15 @@ async function importContentDump(db: D1Database, collection: "blog" | "app", lin
   }
 }
 
+// A scheduled publish can be the first invocation after deployment.
+export async function syncScheduledContent(db: D1Database) {
+  for (const collection of ["blog", "app"] as const) {
+    if (!await contentChecksumIsCurrent(db, collection)) {
+      await importContentDump(db, collection, await decompressSqlDump(embeddedContentDumps[collection]))
+    }
+  }
+}
+
 async function ensureContentD1Synced(
   event: H3Event,
   collection: "blog" | "app",
@@ -533,9 +540,6 @@ async function maybeHandleContentObject(event: H3Event, url: URL): Promise<unkno
     entry = await queryCollection(event, requestPath.collection)
       .path(requestPath.path)
       .first() as FedifyContentEntry | null
-    if (isDraftEntry(entry)) {
-      entry = null
-    }
   } catch (error) {
     console.error("Failed to query Nuxt Content for ActivityPub object", error)
   }
@@ -544,19 +548,14 @@ async function maybeHandleContentObject(event: H3Event, url: URL): Promise<unkno
     try {
       entry = await fetchFedifyContentEntry(requestPath.collection, requestPath.path)
     } catch (error) {
+      // A successful lookup with no public row is authoritative, even if
+      // an older build dump still contains this path.
       console.error("Failed to query content database for ActivityPub object", error)
+      entry = await fetchContentEntryFromDump(event, requestPath.collection, requestPath.path).catch(() => null)
     }
   }
 
-  if (!entry) {
-    try {
-      entry = await fetchContentEntryFromDump(event, requestPath.collection, requestPath.path)
-    } catch (error) {
-      console.error("Failed to read Nuxt Content dump for ActivityPub object", error)
-    }
-  }
-
-  if (!entry) {
+  if (!entry || !isPublishedEntry(entry)) {
     setHeader(event, "content-type", "application/activity+json")
     setHeader(event, "vary", "Accept")
     setResponseStatus(event, 404)
@@ -598,6 +597,10 @@ export default defineEventHandler(async (event) => {
   const syncTarget = resolveContentSyncTarget(url.pathname)
     ?? (isFederation ? resolveContentSyncTarget(fedifyUrl.pathname) : null)
 
+  if (url.pathname === "/rss.xml" || url.pathname === "/feed.xml") {
+    await ensureContentD1Synced(event, "blog")
+    await ensureContentD1Synced(event, "app")
+  }
   if (syncTarget && (event.method === "GET" || event.method === "HEAD" || event.method === "POST")) {
     await ensureContentD1Synced(event, syncTarget.collection)
   }
@@ -620,6 +623,11 @@ export default defineEventHandler(async (event) => {
   const body = event.method === "GET" || event.method === "HEAD"
     ? undefined
     : await readRawBody(event)
+
+  if (body && body.length <= 1024 * 1024 && ignoreRelayTraffic(headers.get("signature"), body)) {
+    setResponseStatus(event, 202)
+    return ""
+  }
 
   const request = new Request(fedifyUrl, {
     method: event.method,

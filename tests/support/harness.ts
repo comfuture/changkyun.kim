@@ -112,6 +112,8 @@ const ACTIVITYPUB_TABLES = [
   "following",
   "actor",
   "content_delivery_state",
+  "activitypub_relays",
+  "indexnow_state",
   "bluesky_shares",
   "activitypub_comments",
   "activitypub_reactions",

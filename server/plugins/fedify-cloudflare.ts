@@ -1,3 +1,5 @@
+import { syncScheduledContent } from "../middleware/fedify"
+import { syncIndexNow } from "../utils/indexNow"
 import { processQueueMessage } from "../utils/fedify"
 
 export default defineNitroPlugin((nitroApp) => {
@@ -24,9 +26,15 @@ export default defineNitroPlugin((nitroApp) => {
       },
     }
     try {
+      await syncScheduledContent(env.DB)
       await runTask("ap:publishNewContent", taskOptions)
     } catch (error) {
       console.error("Failed publishing ActivityPub content on schedule", error)
+    }
+    try {
+      await syncIndexNow()
+    } catch (error) {
+      console.error("Failed submitting IndexNow updates", error)
     }
     try {
       await runTask("ap:crawlFeed", taskOptions)
