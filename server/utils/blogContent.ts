@@ -1,6 +1,7 @@
 import { queryCollection, queryCollectionItemSurroundings } from "@nuxt/content/server"
 import { isPublishedEntry } from "./fedifyContent"
 import { createError } from "h3"
+import type { BlogCollectionItem } from "@nuxt/content"
 import type { H3Event } from "h3"
 
 const BLOG_ARTICLE_SUMMARY_FIELDS = [
@@ -28,6 +29,21 @@ export function normalizeBlogContentPath(input: string): string {
 }
 
 export async function listBlogArticles(event: H3Event, limit?: number) {
+  if (event.context.cloudflare?.env?.DB) {
+    // Nuxt Content stores draft in JSON metadata. Apply visibility before
+    // LIMIT so an unpublished row never displaces a public article.
+    const count = limit && limit > 0 && limit < Number.MAX_SAFE_INTEGER ? Math.floor(limit) : -1
+    const { rows } = await useDatabase().sql`
+      SELECT id, path, title, description, createdAt, coverImage
+      FROM _content_blog
+      WHERE julianday(createdAt) <= julianday('now')
+        AND coalesce(json_extract(meta, '$.draft'), 0) IN (0, '')
+      ORDER BY julianday(createdAt) DESC, path DESC
+      LIMIT ${count}`
+    return (rows ?? []) as Pick<BlogCollectionItem, typeof BLOG_ARTICLE_SUMMARY_FIELDS[number]>[]
+  }
+
+  // Prerender and local development use Nuxt Content's own database.
   const query = queryCollection(event, "blog")
     .select(...BLOG_ARTICLE_SUMMARY_FIELDS, "meta")
     .order("createdAt", "DESC")

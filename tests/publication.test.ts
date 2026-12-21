@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { beforeEach, test } from "node:test"
-import { createApp, toWebHandler } from "h3"
+import { createApp, eventHandler, toWebHandler } from "h3"
 import {
   ACTOR_ID, ALICE, FakeFediverse, PUBLIC, SITE, createTestApp, insertBlogPost, readKey,
   resetDatabase, rows, signedInboxRequest, sqlite,
@@ -9,6 +9,7 @@ import { createFedifyContext, processQueueMessage } from "../server/utils/fedify
 import { ignoreRelayTraffic, joinRelays } from "../server/utils/relays.ts"
 import { syncIndexNow } from "../server/utils/indexNow.ts"
 import publish from "../server/tasks/ap/publishNewContent.ts"
+import listArticles from "../server/routes/api/blog/articles.get.ts"
 import rss from "../server/routes/rss.xml.get.ts"
 
 const network = new FakeFediverse().install()
@@ -107,6 +108,23 @@ test("signed relay decisions require a reserved Follow, the correct actor and th
   network.inboxStatus.clear()
   assert.equal((await processQueueMessage(env, jobs[1])).action, "ack")
   assert.equal(rows("SELECT last_http FROM activitypub_relays WHERE status='accepted'")[0].last_http, 202)
+})
+
+test("the D1 blog listing filters draft and scheduled rows before applying its limit", async () => {
+  insertArticles()
+  insertBlogPost({ path: "/blog/older", title: "Older", createdAt: "2025-09-01" })
+  const app = createApp()
+  app.use(eventHandler(event => {
+    event.context.cloudflare = { env: { DB: sqlite } }
+    return listArticles(event)
+  }))
+  const list = toWebHandler(app)
+  const limited = await (await list(new Request(SITE + "/api/blog/articles?limit=1"))).json()
+  assert.equal(limited.length, 1)
+  assert.equal(limited[0].path, "/blog/post")
+  assert.equal("meta" in limited[0], false)
+  const all = await (await list(new Request(SITE + "/api/blog/articles"))).json()
+  assert.deepEqual(all.map((article: { path: string }) => article.path), ["/blog/post", "/blog/older"])
 })
 
 test("RSS and ActivityPub expose only published articles", async () => {
