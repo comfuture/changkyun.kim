@@ -27,9 +27,17 @@ export async function joinRelays(ctx: ActivityPubContext) {
   if (!await ctx.loader.signer()) throw new Error("Missing local actor key")
   for (const relay of relays) {
     // Reserve before POST, since the signed decision may arrive before the response.
-    const reservation = await db.sql`INSERT OR IGNORE INTO activitypub_relays (actor_id, follow_id)
-      VALUES (${relay.id}, ${relay.follow}) RETURNING actor_id`
-    if (!reservation.rows?.length) continue
+    // Only reclaim failed or abandoned attempts after a cooldown. Reuse the
+    // same Follow ID so an ambiguous network failure cannot create a new join.
+    const reservation = await db.sql`INSERT INTO activitypub_relays (actor_id, follow_id)
+      VALUES (${relay.id}, ${relay.follow})
+      ON CONFLICT(actor_id) DO UPDATE SET requested_at = CURRENT_TIMESTAMP, follow_http = NULL
+      WHERE status = 'pending' AND follow_id = excluded.follow_id
+        AND (follow_http IS NULL OR follow_http NOT BETWEEN 200 AND 299)
+        AND requested_at <= datetime('now', '-10 minutes')
+      RETURNING requested_at`
+    const attempt = reservation.rows?.[0]?.requested_at
+    if (typeof attempt !== "string") continue
     const result = await deliverActivity(ctx.loader, relay.inbox, {
       "@context": context,
       type: "Follow",
@@ -38,7 +46,8 @@ export async function joinRelays(ctx: ActivityPubContext) {
       object: PUBLIC_COLLECTION,
       to: [relay.id],
     })
-    await db.sql`UPDATE activitypub_relays SET follow_http = ${result.status} WHERE actor_id = ${relay.id}`
+    await db.sql`UPDATE activitypub_relays SET follow_http = ${result.status}
+      WHERE actor_id = ${relay.id} AND requested_at = ${attempt}`
   }
   return (await db.sql`SELECT * FROM activitypub_relays ORDER BY actor_id`).rows
 }

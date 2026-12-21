@@ -41,6 +41,24 @@ test("Fedibird uses the actor URL itself as the signing key id", () => {
   assert.equal(ignoreRelayTraffic(`keyId="${ALICE.id}"`, JSON.stringify({ type: "Create" })), false)
 })
 
+test("manual retries claim only stale failed relay joins and retain the Follow ID", async () => {
+  const ctx = await createFedifyContext()
+  network.inboxStatus.set(fedibird + "/inbox", 503)
+  network.inboxStatus.set(pointless + "/inbox", 200)
+  await joinRelays(ctx)
+  await joinRelays(ctx)
+  assert.equal(network.deliveries.length, 2)
+  network.inboxStatus.clear()
+  sqlite.exec("UPDATE activitypub_relays SET requested_at = datetime('now', '-11 minutes')")
+  await Promise.all([joinRelays(ctx), joinRelays(ctx)])
+  assert.equal(network.deliveries.length, 3)
+  assert.deepEqual(network.deliveries[2].body, network.deliveries[0].body)
+  sqlite.exec("UPDATE activitypub_relays SET requested_at = datetime('now', '-11 minutes'), follow_http = NULL WHERE follow_http = 200")
+  await joinRelays(ctx)
+  assert.equal(network.deliveries.length, 4)
+  assert.deepEqual(network.deliveries[3].body, network.deliveries[1].body)
+})
+
 test("signed relay decisions require a reserved Follow, the correct actor and the matching id", async () => {
   const app = await createTestApp()
   const ctx = await createFedifyContext()
