@@ -123,6 +123,16 @@ test("RSS and ActivityPub expose only published articles", async () => {
   assert.equal((await ap("/blog/future", { headers: { accept: "application/activity+json" } })).status, 404)
 })
 
+test("damaged IndexNow snapshots cannot replay the archive", async () => {
+  insertArticles()
+  for (const raw of ["{", "", "null", "[]", "{}", '{"bad":123}']) {
+    sqlite.prepare("INSERT OR REPLACE INTO indexnow_state (host, revisions) VALUES ('changkyun.kim', ?)").run(raw)
+    assert.deepEqual(await syncIndexNow(), { submitted: 0, error: "invalid_revisions" })
+    assert.equal(rows("SELECT revisions FROM indexnow_state")[0].revisions, raw)
+  }
+  assert.equal(network.deliveries.length, 0)
+})
+
 test("IndexNow bootstraps one URL, detects edits and new posts, and retries only unacknowledged changes", async () => {
   insertArticles()
   insertBlogPost({ path: "/app/timer", collection: "app", title: "Timer", createdAt: "2024-01-01" })

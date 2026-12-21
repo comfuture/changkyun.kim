@@ -1,8 +1,21 @@
+import { isObject } from "@changkyun/activitypub"
 import { SITE_ORIGIN } from "./fedifyContent"
 import { listPublications } from "./publications"
 
 const key = "d2e71ff514b60bffc6af2b744d92d8df"
 const host = new URL(SITE_ORIGIN).host
+
+function readRevisions(raw: string): Record<string, string> | null {
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (isObject(value) && Object.keys(value).length > 0 && Object.entries(value).every(
+      ([url, revision]) => url.startsWith(SITE_ORIGIN + "/") && typeof revision === "string" && revision.length > 0,
+    )) return value as Record<string, string>
+  } catch {
+    // Preserve the damaged snapshot for recovery instead of replaying the archive.
+  }
+  return null
+}
 
 export async function syncIndexNow() {
   const db = useDatabase()
@@ -15,8 +28,12 @@ export async function syncIndexNow() {
 
   // Bootstrap with one live URL. Existing posts only establish a baseline.
   const previous = state?.revisions ?? null
-  const revisions: Record<string, string> = previous ? JSON.parse(previous) : {}
-  const changed = previous ? posts.filter(post => revisions[post.url] !== post.revision) : posts.slice(0, 1)
+  const revisions = previous === null ? null : readRevisions(previous)
+  if (previous !== null && !revisions) {
+    console.error("Invalid IndexNow revisions. Restore the saved snapshot before resuming submissions.")
+    return { submitted: 0, error: "invalid_revisions" }
+  }
+  const changed = revisions ? posts.filter(post => revisions[post.url] !== post.revision) : posts.slice(0, 1)
   if (!changed.length) return { submitted: 0 }
 
   // Compare and reserve the snapshot atomically across scheduled and admin runs.
