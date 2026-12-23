@@ -128,33 +128,14 @@ onBeforeUnmount(() => observer?.disconnect())
   </figure>
 </template>
 
+<style scoped src="../wagle/figure.css"></style>
 <style scoped>
-.wagle {
-  color-scheme: light dark;
-  --paper: light-dark(#faf8f3, #191b1e);
-  --ink: light-dark(#24272b, #ebe8e1);
-  --soft: light-dark(#62676d, #a6aaae);
-  --line: light-dark(#d3cdc0, #41454b);
-  --ease: cubic-bezier(.22, .8, .2, 1);
-  --c: var(--ink);
-  container-type: inline-size;
-  margin: 2.5rem 0;
-  padding: 20px 0 18px;
-  border-block: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink);
-  line-height: 1.55;
-  word-break: keep-all;
-}
-.light .wagle { color-scheme: light; }
-.dark .wagle { color-scheme: dark; }
 .play { --c: light-dark(#1f6a5c, #7cc7b4); }
 .taunt { --c: light-dark(#bd3f2b, #f08a74); }
 .photo { --c: light-dark(#86610f, #e0b45c); }
 
-figcaption, .panel { padding-inline: 12px; text-align: center; }
+.panel { padding-inline: 12px; text-align: center; }
 figcaption span { display: block; color: var(--soft); font-size: 12.5px; }
-figcaption strong { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
 
 .sky { display: none; width: 100%; height: auto; margin: 10px auto; overflow: visible; }
 .narrow { display: block; max-width: 380px; }
@@ -204,7 +185,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @container (min-width: 560px) {
   .wide { display: block; }
   .narrow { display: none; }
-  figcaption strong { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .wagle * { animation: none !important; transition: none !important; }
