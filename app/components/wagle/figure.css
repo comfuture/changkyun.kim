@@ -1,0 +1,25 @@
+.wagle {
+  color-scheme: light dark;
+  --paper: light-dark(#faf8f3, #191b1e);
+  --ink: light-dark(#24272b, #ebe8e1);
+  --soft: light-dark(#62676d, #a6aaae);
+  --line: light-dark(#d3cdc0, #41454b);
+  --ease: cubic-bezier(.22, .8, .2, 1);
+  --c: var(--ink);
+  container-type: inline-size;
+  margin: 2.5rem 0;
+  padding: 20px 0 18px;
+  border-block: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.light .wagle { color-scheme: light; }
+.dark .wagle { color-scheme: dark; }
+
+figcaption { padding-inline: 12px; text-align: center; }
+figcaption strong { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+@container (min-width: 560px) {
+  figcaption strong { font-size: 19px; }
+}
