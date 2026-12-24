@@ -1,7 +1,6 @@
 ---
 title: 와글을 만들면서 생각한 역 큐레이션
 createdAt: 2026-12-24
-draft: true
 description: 여러 커뮤니티의 인기 글을 한데 모아 보다가, 기왕이면 보고 싶지 않은 글도 좀 알아서 걸러 주면 좋겠다는 생각을 했습니다.
 coverImage: /blog/2026-12/wagle-reverse-curation/cover.png
 tags:
