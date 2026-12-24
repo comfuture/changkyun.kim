@@ -1,6 +1,6 @@
 ---
 name: create-blog-post
-description: Create or update Nuxt Content blog posts from provided materials, reference URLs, translations, and writing guidelines in this repository. Use when asked to write or revise content under `content/` with Nuxt MDC-compatible Markdown frontmatter, natural modern Korean by default, reader mental-model tracking, AI-pattern cleanup, image management under `public/`, and publish vs draft git workflows.
+description: Create or update Nuxt Content blog posts from provided materials, reference URLs, translations, and writing guidelines in this repository. Use when asked to write or revise content under `content/` with Nuxt MDC-compatible Markdown frontmatter, natural modern Korean by default, reader mental-model tracking, AI-pattern cleanup, image management under `public/`, optional Claude Opus animations, and publish vs draft git workflows.
 ---
 
 # Create Blog Post
@@ -165,6 +165,10 @@ Repair the smallest broken link. Prefer reordering, adding one concrete fact or 
 - Replace vague attributions like "업계에서는", "전문가들은", "많은 이들이" with named sources or verifiable facts.
 - Break formulaic patterns such as forced three-item lists, "단순히 A가 아니라 B" contrasts, and generic "과제와 전망" sections unless the material truly requires them.
 - When the draft feels clean but lifeless, use the guidance in `references/humanize-ai-writing.md` to add rhythm, specificity, and limited first-person judgment where appropriate for the blog voice.
+
+## Optional Animated Illustrations
+
+When the author asks for Opus visuals or a Wagle-style animated explainer, follow [the Opus illustration workflow](references/opus-illustrations.md). For example, “와글 글처럼 이 부분만 Opus로 시각화해 줘” selects it for that passage. For an ordinary article, skip this step. If motion would clarify a specific change or comparison, you may suggest it without invoking an external model.
 
 ## Manage Images
 
