@@ -49,7 +49,9 @@ let observer: IntersectionObserver | undefined
 const status = computed(() => muted.value
   ? '투수 교체 분석 2개와 현장 사진 1개가 남았습니다.'
   : '원글 6개가 모두 보입니다.')
-const description = computed(() => `가상 예시. ‘어제의 역전승’ 주위에 A와 B의 투수 교체 분석 글, C의 현장 사진, A·B·C의 조롱 글이 내용별로 묶여 있다. ${status.value}`)
+const description = computed(() => muted.value
+  ? `가상 예시. 상대 팬 조롱 글 3개를 뮤트했습니다. ${status.value}`
+  : `가상 예시. ‘어제의 역전승’ 주위에 A와 B의 투수 교체 분석 글, C의 현장 사진, A·B·C의 조롱 글이 내용별로 묶여 있다. ${status.value}`)
 
 onMounted(() => {
   if (!root.value || !('IntersectionObserver' in window)) return
@@ -78,7 +80,7 @@ onBeforeUnmount(() => observer?.disconnect())
         :d="g.link" pathLength="1" :style="{ '--d': `${250 + i * 180}ms` }"
       />
       <g v-for="(g, i) in l.groups" :key="`${g.topic}-group`" :class="g.topic" :transform="`translate(${g.at[0]} ${g.at[1]})`">
-        <g class="posts" :class="{ off: muted && g.topic === 'taunt' }">
+        <g class="posts" :class="{ off: muted && g.topic === 'taunt' }" :aria-hidden="muted && g.topic === 'taunt'">
           <g class="fade" :style="{ '--d': `${450 + i * 180}ms` }">
             <path class="cloud" :d="g.path" />
             <path class="thread" :d="g.path" />
@@ -92,8 +94,8 @@ onBeforeUnmount(() => observer?.disconnect())
         </g>
         <g class="fade" :transform="`translate(${g.label[0]} ${g.label[1]})`" :text-anchor="g.label[2]" :style="{ '--d': `${650 + i * 180}ms` }">
           <text class="title" :class="{ quiet: muted && g.topic === 'taunt' }">{{ topics[g.topic].title }}</text>
-          <text class="count" :class="{ gone: muted && g.topic === 'taunt' }" y="18">{{ topics[g.topic].count }}</text>
-          <text v-if="g.topic === 'taunt'" class="count" :class="{ gone: !muted }" y="18">3개 뮤트됨</text>
+          <text class="count" :class="{ gone: muted && g.topic === 'taunt' }" :aria-hidden="muted && g.topic === 'taunt'" y="18">{{ topics[g.topic].count }}</text>
+          <text v-if="g.topic === 'taunt'" class="count" :class="{ gone: !muted }" :aria-hidden="!muted" y="18">3개 뮤트됨</text>
         </g>
       </g>
       <g :transform="`translate(${l.hub[0]} ${l.hub[1]})`">
@@ -119,7 +121,7 @@ onBeforeUnmount(() => observer?.disconnect())
           커뮤니티
         </button>
       </div>
-      <button type="button" class="mute" :aria-pressed="muted" @click="muted = !muted">
+      <button type="button" class="mute" @click="muted = !muted">
         {{ muted ? '다시 보기' : '비슷한 조롱 글 뮤트하기' }}
       </button>
       <p class="status" aria-live="polite">{{ status }}</p>
