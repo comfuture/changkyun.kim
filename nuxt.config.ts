@@ -235,11 +235,16 @@ export default defineNuxtConfig({
       runtimeCaching: [
         {
           urlPattern: ({ sameOrigin, request, url }) =>
-            sameOrigin && request.mode === 'navigate' && url.pathname === '/' && !url.search,
+            sameOrigin && request.mode === 'navigate' && url.pathname === '/',
           handler: 'NetworkFirst',
           options: {
             cacheName: 'homepage',
             cacheableResponse: { statuses: [200] },
+            // The same prerendered page serves every query string. Normalize
+            // both cache reads and writes without changing the network URL.
+            plugins: [{
+              cacheKeyWillBeUsed: async ({ request }) => new URL('/', request.url).href,
+            }],
           },
         },
         {
