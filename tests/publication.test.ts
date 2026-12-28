@@ -9,6 +9,7 @@ import { createFedifyContext, processQueueMessage } from "../server/utils/fedify
 import { ignoreRelayTraffic, joinRelays } from "../server/utils/relays.ts"
 import { syncIndexNow } from "../server/utils/indexNow.ts"
 import publish from "../server/tasks/ap/publishNewContent.ts"
+import getArticle from "../server/routes/api/blog/article.get.ts"
 import listArticles from "../server/routes/api/blog/articles.get.ts"
 import rss from "../server/routes/rss.xml.get.ts"
 
@@ -108,6 +109,17 @@ test("signed relay decisions require a reserved Follow, the correct actor and th
   network.inboxStatus.clear()
   assert.equal((await processQueueMessage(env, jobs[1])).action, "ack")
   assert.equal(rows("SELECT last_http FROM activitypub_relays WHERE status='accepted'")[0].last_http, 202)
+})
+
+test("article responses identify the build needed to render custom content components", async () => {
+  insertArticles()
+  const body = { type: "minimark", value: [["wagle-illustration", { scene: "snow" }]] }
+  sqlite.prepare("UPDATE _content_blog SET body = ? WHERE path = ?").run(JSON.stringify(body), "/blog/post")
+  const app = createApp()
+  app.use(getArticle)
+  const response = await toWebHandler(app)(new Request(SITE + "/api/blog/article?path=/blog/post"))
+  assert.equal(response.headers.get("X-Content-Build"), "test-build")
+  assert.deepEqual((await response.json()).article.body, body)
 })
 
 test("the D1 blog listing filters draft and scheduled rows before applying its limit", async () => {

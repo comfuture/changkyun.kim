@@ -181,6 +181,7 @@ export default defineNuxtConfig({
   ],
 
   pwa: {
+    registerType: 'autoUpdate',
     registerWebManifestInRouteRules: true,
     includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.png'],
     manifest: {
@@ -228,7 +229,19 @@ export default defineNuxtConfig({
     generateSW: {
       cleanupOutdatedCaches: true,
       navigateFallback: null,
+      // The prerendered home embeds both recentArticles and the client build.
+      // Precaching it would take priority over the network-first route below.
+      globIgnores: ['index.html'],
       runtimeCaching: [
+        {
+          urlPattern: ({ sameOrigin, request, url }) =>
+            sameOrigin && request.mode === 'navigate' && url.pathname === '/' && !url.search,
+          handler: 'NetworkFirst',
+          options: {
+            cacheName: 'homepage',
+            cacheableResponse: { statuses: [200] },
+          },
+        },
         {
           urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
           handler: 'StaleWhileRevalidate',
@@ -262,7 +275,6 @@ export default defineNuxtConfig({
           handler: 'NetworkFirst',
           options: {
             cacheName: 'content-api',
-            networkTimeoutSeconds: 3,
             expiration: {
               maxEntries: 64,
               maxAgeSeconds: oneDay,
