@@ -12,6 +12,8 @@ allowBuilds:
   workerd: true
 
 overrides:
+  # Fix GHSA-9qhm-wq3j-j774, GHSA-cr65-7wx4-q5vw and GHSA-8vcw-c7rf-mfwq.
+  "listhen>node-forge": "1.5.0"
   # Only @vercel/nft uses this package, for binary lookup. Its unused installer
   # needs tar 7 callbacks and streams that tar 8 removed.
   "@mapbox/node-pre-gyp@2.0.3>tar": "-"
