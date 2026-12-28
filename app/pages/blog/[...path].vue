@@ -6,13 +6,25 @@ import type { getBlogArticle } from '~~/server/utils/blogContent'
 type BlogArticlePayload = Awaited<ReturnType<typeof getBlogArticle>>
 
 const route = useRoute()
+const { buildId } = useRuntimeConfig().app
 const contentPath = computed(() => normalizeRoutePath(route.path))
 
 const { data: payload, pending } = useAsyncData(
   () => `blog-entry:${contentPath.value}`,
-  () => $fetch<BlogArticlePayload, '/api/blog/article'>('/api/blog/article', {
-    query: { path: contentPath.value },
-  }),
+  () => {
+    const path = contentPath.value
+    return $fetch<BlogArticlePayload, '/api/blog/article'>('/api/blog/article', {
+      query: { path },
+      onResponse({ response }) {
+        // An open tab may predate the MDC components used by a new article.
+        if (!import.meta.client || !response.ok || path !== contentPath.value) return
+        const contentBuild = response.headers.get('X-Content-Build')
+        if (contentBuild && contentBuild !== buildId && navigator.onLine) {
+          reloadNuxtApp({ path: route.fullPath })
+        }
+      },
+    })
+  },
   {
     lazy: true,
   },

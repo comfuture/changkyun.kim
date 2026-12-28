@@ -40,6 +40,7 @@ const database = {
 }
 
 globalThis.useDatabase = () => database
+globalThis.useRuntimeConfig = () => ({ app: { buildId: "test-build" } })
 globalThis.defineEventHandler = h3.defineEventHandler
 globalThis.defineTask = (task) => task
 globalThis.defineNitroPlugin = (plugin) => plugin
